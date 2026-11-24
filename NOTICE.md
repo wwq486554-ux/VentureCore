@@ -60,15 +60,19 @@ Being precise about the difference is the point of this section:
   for any of that, so those bytes are under **no grant at all** - not MIT, not
   GPL.  Every platform that compiles against YRpp - Phobos and its forks, this
   base, anything built from it - is in the same position.
-* **`StaticInits.cpp` is compiled but not shipped.**  That file is the one
-  substantial piece of YRpp *authorship* the build pulls in; every function it
-  defines is unreferenced by this platform, and `FunctionLevelLinking` (/Gy, see
-  `VentureCore.props`) plus the linker's `/OPT:REF` drop them from the image.
-  The v2.1.1 `.pdb` contains not a single symbol of it
+* **`StaticInits.cpp` is compiled but its code is not linked.**  That file is
+  the one substantial piece of YRpp *authorship* the build pulls in; every
+  function it defines is unreferenced by this platform, and
+  `FunctionLevelLinking` (/Gy, see `VentureCore.props`) plus the linker's
+  `/OPT:REF` drop them from the image.  The image contains **no code** for them
+  and the v2.1.1 `.pdb` has **no procedure or public symbol** for them
   (`SlaveManagerClass::ZeroOutSlaves`, `HouseClass::CountOwnedNow`,
-  `TechnoClass::GetIonCannonValue`, ...).  **That holds only as long as nothing
-  calls them**: calling one puts that function, and only that function, back into
-  the binary.
+  `TechnoClass::GetIonCannonValue`, ...).  Its *type stream* does still list those
+  members, because the class declarations come from headers that are compiled - a
+  declaration is not an implementation, which is the distinction this whole
+  section is about.  **The no-code result holds only as long as nothing calls
+  them**: calling one puts that function, and only that function, back into the
+  binary.
 
 ### No additional permission exists
 
@@ -112,6 +116,13 @@ is to fork the repository and build your own platform, not to run a stock binary
 The tags and their source trees are unchanged and remain available: they are MIT
 source, and building from them reproduces exactly the artefact that is no longer
 offered.  See issue #1 for the report and the handling.
+
+The same applies to the wording in this file.  **The `v2.1.1` tag still carries
+the sentence "The distributed DLL is consequently built from MIT-licensed code
+only"**, introduced by that release and removed here.  A published tag is not
+rewritten - its SHA is what readers and reviewers verify against - so the
+correction lives on `main` plus an errata note on the v2.1.1 release page; the
+v2.1.1 artefact itself is unaffected.
 
 ## SyringeEx
 

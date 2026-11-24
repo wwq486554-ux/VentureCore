@@ -29,9 +29,11 @@ survives until the base is next versioned.
   `YRMemory::Allocate`) is in the binary under **no grant at all**; and there is
   no permission from YRpp's authors that this base could pass on.  The new
   `NOTICE.md` section "What a built DLL actually contains" also records that
-  `StaticInits.cpp` is compiled but contributes nothing to the image - every
-  function in it is unreferenced and `/Gy` + `/OPT:REF` drop them, and no such
-  symbol appears in the v2.1.1 `.pdb`.
+  `StaticInits.cpp` is compiled but contributes no code to the image - every
+  function in it is unreferenced and `/Gy` + `/OPT:REF` drop them, so the image
+  has no code for them and the v2.1.1 `.pdb` has no procedure or public symbol
+  (its type stream still lists the members, because the declarations come from
+  the headers that are compiled).
 - **The `v2.0.0` and `v2.1.0` binary attachments were withdrawn** on 2026-11-24
   (issue #1): both images contained the inline GPL-3.0-or-later
   `QueueClass::Add` implementation and were being redistributed without the
@@ -80,6 +82,24 @@ survives until the base is next versioned.
   (licensing audit without `external/YRpp`, hook windows without the engine).
 - If you published a binary built from 2.0.0 or 2.1.0, the reasoning above applies
   to your artefact as well: it contains the GPL-3.0-or-later implementation.
+
+### Errata
+
+- **The `v2.1.1` tag still carries the sentence this change set removes.**  Its
+  `NOTICE.md` ends the YRpp section with "The distributed DLL is consequently
+  built from MIT-licensed code only" - introduced by 2.1.1 itself, wrong for the
+  reason stated above.  A published tag is not rewritten: its SHA is what readers
+  and reviewers verify against, and moving it would make every existing checkout
+  disagree with the repository.  The correction therefore lives on `main` plus an
+  errata note on the v2.1.1 release page; the v2.1.1 binary is unaffected.
+- **Correction to the `.pdb` wording used in `4c2ccd1`.**  That commit said the
+  `.pdb` contains "not a single symbol" of `StaticInits.cpp`.  The precise
+  statement is that **no code from it is linked**: no code in the image, no
+  procedure or public symbol in the `.pdb`.  The type stream does list the
+  members, because the declarations come from headers that are compiled.  The
+  loose phrasing was checkable (`llvm-pdbutil --types` shows `LF_METHOD
+  CountOwnedNow`) and is corrected here, in `NOTICE.md` and in
+  `docs/Licensing.md`.
 
 ## [2.1.1] - 2026-11-19
 

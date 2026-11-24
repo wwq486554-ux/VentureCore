@@ -90,11 +90,13 @@ only".  Two separate things follow from YRpp having no terms at all:
    from YRpp's authors covering this use, and the base does not claim one.
 
 `StaticInits.cpp`, the one substantial piece of YRpp authorship the build pulls
-in, contributes **nothing** to the shipped image: every function it defines is
-unreferenced, and `/Gy` + `/OPT:REF` drop them (no such symbol appears in the
-v2.1.1 `.pdb`).  Calling one of them later would put that function, and
-only that function, back in - which is a licensing question, not a build
-detail.
+in, contributes **no code** to the shipped image: every function it defines is
+unreferenced, and `/Gy` + `/OPT:REF` drop them - the image has no code for them
+and the v2.1.1 `.pdb` has no procedure or public symbol for them.  (Its type
+stream still lists the members, because the declarations come from compiled
+headers; a declaration is not an implementation.)  Calling one of them later
+would put that function, and only that function, back in - which is a licensing
+question, not a build detail.
 
 The accurate statement for a distributed DLL is therefore: **MIT for
 VentureCore's own code, no licensing claim whatsoever about the YRpp-derived
