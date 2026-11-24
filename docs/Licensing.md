@@ -11,7 +11,7 @@ components are **not** covered by the MIT grant.
 | VentureCore base source (this repository) | MIT - see `LICENSE.md` | yes |
 | Venture feature packs (a separate repository) | GPL-3.0 (project policy) | no |
 | A platform you build from this base ("derived platform") | your choice, see below | your repository |
-| YRpp (engine wrapper headers) | no repository-level license; 1 of 337 files (`QueueClass.h`) is GPL-3.0-or-later and is never instantiated | no |
+| YRpp (engine wrapper headers) | no repository-level license; 1 of 337 files (`QueueClass.h`) is GPL-3.0-or-later and is never instantiated; no terms for the rest, but inline thunks from it are compiled into any DLL built here | no |
 | SyringeEx (`Syringe.exe`) | not covered; not redistributed | no |
 | Ares / Phobos / Kratos | their own licenses; not redistributed | no |
 | `gamemd.exe` and game assets | proprietary (EA / Westwood) | no |
@@ -47,10 +47,13 @@ You may license your own platform however you like - MIT, GPL, proprietary -
   GPL-3.0 code cannot be relicensed as MIT/proprietary.
 
 If in doubt, the safe combination for a closed-source platform is: the base code
-plus only MIT code you wrote yourself, no GPL-3.0 modules.  The base is safe
-because it compiles no third-party copyleft implementation: `QueueClass.h` is
-GPL-3.0-or-later and the base appends to the engine event queue with its own code
-instead of instantiating that header (see the YRpp section).
+plus only MIT code you wrote yourself, no GPL-3.0 modules.  The base compiles no
+third-party **copyleft** implementation - `QueueClass.h` is GPL-3.0-or-later and
+the base appends to the engine event queue with its own code instead of
+instantiating that header - but "no copyleft" is not "all MIT": the binary still
+carries unlicensed code generated from other YRpp headers (see the YRpp section
+below).  That part is the same for every platform built on YRpp, and no licence
+in this repository speaks to it.
 
 ## YRpp is not covered by the MIT license
 
@@ -65,8 +68,37 @@ does not instantiate that header: the engine event queue is appended to by
 `src/Engine/Hooks.Events.cpp` with its own code, written against the layout
 measured in `gamemd.exe`, and `QueueClass.h` is used only as a declaration (the
 type of the engine object).  `scripts/check_copyleft.py` enforces both halves -
-no member of a copyleft-marked header is instantiated, and the set of
-copyleft-marked files in the pinned tree is exactly the one audited file.
+no member of a copyleft-marked header is instantiated, directly or through an
+alias bound to the engine object, and the set of copyleft-marked files in the
+pinned tree is exactly the one audited file.  Release acceptance runs it in
+`--strict` mode, where a missing YRpp checkout is a failure rather than a skip.
+
+### What the MIT grant does *not* reach
+
+Removing the one GPL implementation path does **not** make the DLL "MIT code
+only".  Two separate things follow from YRpp having no terms at all:
+
+1. **Code generated from YRpp headers is in the binary.**  `JMP_THIS` / `JMP`
+   engine-call thunks, `DEFINE_REFERENCE` bindings and template helpers are
+   written inline in the headers, so the compiler emits YRpp's own text as
+   machine code at every call site.  `INIClass::ReadBool` / `ReadString` /
+   `ReadInteger` (`CCINIClass.h`) and `YRMemory::Allocate` / `AllocateChecked`
+   (`Memory.h`) are in the v2.1.1 image, confirmed from its `.pdb`.  Those bytes
+   are **unlicensed** - neither MIT nor GPL - and this project cannot license
+   them on YRpp's behalf.
+2. **No exception or extra permission exists.**  There is no written permission
+   from YRpp's authors covering this use, and the base does not claim one.
+
+`StaticInits.cpp`, the one substantial piece of YRpp authorship the build pulls
+in, contributes **nothing** to the shipped image: every function it defines is
+unreferenced, and `/Gy` + `/OPT:REF` drop them (no such symbol appears in the
+v2.1.1 `.pdb`).  Calling one of them later would put that function, and
+only that function, back in - which is a licensing question, not a build
+detail.
+
+The accurate statement for a distributed DLL is therefore: **MIT for
+VentureCore's own code, no licensing claim whatsoever about the YRpp-derived
+portions.**  A derived platform should describe its own artefacts that way too.
 
 The rest stays as it was:
 
@@ -80,6 +112,21 @@ The rest stays as it was:
   your own code against the engine layout, or license the result GPL-3.0.
 
 See `NOTICE.md` for the full statement.
+
+## Published binaries
+
+Only the current release line (**v2.1.1 and later**) is offered as a prebuilt
+DLL/PDB.  The `v2.0.0` and `v2.1.0` attachments were **withdrawn on 2026-11-24**:
+both images contained the inline `QueueClass::Add` implementation, i.e. a
+GPL-3.0-or-later portion, and were being redistributed without the corresponding
+notice and source arrangement.  Withdrawal is the fix that base merits - it is a
+template to fork and build from, not a runtime product, so no capability is lost.
+The tags and their MIT source trees remain available, and building from them
+reproduces exactly what is no longer offered.  Details: issue #1.
+
+If you publish a platform derived from this base, state the same split on your
+own release page: what your code is licensed as, and that the YRpp-derived
+portions of the binary carry no grant you can give.
 
 ## SyringeEx and the optional hosts
 
@@ -106,8 +153,19 @@ outbound), unless a contribution file says otherwise.
 ## Questions this document answers
 
 * *Can I use the base in a closed-source platform?* - Yes; keep the MIT notice.
-  The base compiles no third-party copyleft implementation (see the YRpp section),
-  so the built DLL is MIT-licensed code only.
+  The base compiles no third-party **copyleft** implementation (see the YRpp
+  section).  Note what that does and does not mean: the DLL is MIT for the base's
+  own code, and the YRpp-derived portions in it carry no grant at all - the base
+  cannot give you one, and does not claim one.
+* *Is there an exception or permission that covers the YRpp code in the binary?*
+  - No.  There is no written permission from YRpp's authors, and this project
+  makes no claim on their behalf.  What the base can do is keep the GPL-3.0
+  header out of the binary and describe the remainder accurately; that is what
+  `NOTICE.md` and this document do.
+* *Can I redistribute an old binary that was published before v2.1.1?* - No.
+  The `v2.0.0` / `v2.1.0` attachments were withdrawn on 2026-11-24 for exactly
+  that reason (see "Published binaries"); rebuilding from a tag reproduces the
+  same artefact if you need it locally.
 * *Can I sell a platform built on the base?* - The base allows it; the game,
   YRpp and optional host terms are separate and may forbid aspects of that.
 * *Can I copy GPL-3.0 modules into my MIT platform?* - No; the combined work

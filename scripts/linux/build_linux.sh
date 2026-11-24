@@ -451,6 +451,12 @@ esac
 link_input=()
 link_input_win=()
 rc_logs=()
+# The other half of the .rc's preprocessor input is the version header: a version
+# bump that is not committed yet leaves the git stamp unchanged, so without this
+# the resource keeps the previous version numbers while the compiled-in literal
+# moves - a DLL whose StringFileInfo and code disagree.  verify_build.py catches
+# it, but the build must not produce it in the first place.
+version_header="$VCS_ROOT/src/Core/PlatformVersion.h"
 for r in "${resources[@]}"; do
   res="$int_dir/$(basename "${r%.rc}").res"
   # A .res bakes in the preprocessor state of the .rc it came from. Comparing it
@@ -466,7 +472,8 @@ for r in "${resources[@]}"; do
   # must invalidate the .res even though neither the .rc nor the compiler flags
   # changed. Without this the version resource would keep the previous stamp.
   if (( force_all )) || [[ ! -f $res || $VCS_ROOT/$r -nt $res ]] \
-     || [[ -f $gen_dir/VentureCore.Git.h && $gen_dir/VentureCore.Git.h -nt $res ]]; then
+     || [[ -f $gen_dir/VentureCore.Git.h && $gen_dir/VentureCore.Git.h -nt $res ]] \
+     || [[ -f $version_header && $version_header -nt $res ]]; then
     vcs_info "RC ${r}"
     rc_log="$log_dir/rc_$(basename "$r").log"
     set +e

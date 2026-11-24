@@ -30,6 +30,17 @@ It is a template, not a mod: it deliberately contains **no gameplay features**.
 > event channel and command registry are unchanged, and the hook table is 21
 > records.  The automated checks for each layer are named in this
 > README and in `docs/`; they do not replace an in-game check.
+>
+> **That remediation was completed after the release** (issue #1, follow-up
+> review), as an unversioned commit: the licensing text no longer claims the DLL
+> is "MIT code only" - it states what a built DLL actually contains, including the
+> unlicensed code the compiler emits from YRpp's inline headers, and that no
+> permission for that exists.  The `v2.0.0` / `v2.1.0` binary attachments were
+> withdrawn for the same reason (see `NOTICE.md` -> "Published binaries").  The
+> licensing gate now also catches a queue member called through an alias of the
+> engine object, and release acceptance runs the verifier with `--strict`, where a
+> skipped gate fails.  No code changed, so **v2.1.1 remains the current release**
+> and its artefact is unaffected.
 
 ## What this base provides
 
@@ -247,8 +258,13 @@ offline hook-window check; pass it explicitly (otherwise that check is an
 explicit SKIP):
 
 ```bash
-VCS_GAMEMD_EXE=/path/to/gamemd.exe python3 scripts/verify_build.py
+VCS_GAMEMD_EXE=/path/to/gamemd.exe python3 scripts/verify_build.py --strict
 ```
+
+**Release acceptance runs with `--strict`**, which turns every `[SKIP]` into a
+failure: a gate that could not run - the licensing audit without an installed
+`external/YRpp`, the hook windows without the engine - must not be counted as a
+gate that passed.  A dry run without `--strict` is fine for development.
 
 The v2.1.1 source passes the full acceptance suite: 26 translation units with
 **0 warnings**, **16 engine-free tests (1,353 checks)**, **13 static checks**,
@@ -435,7 +451,16 @@ event queue with its own code, so the built DLL compiles no third-party copyleft
 implementation.  SyringeEx and the optional host platforms are not distributed
 either.  Feature packs under the Venture umbrella are **GPL-3.0**; a
 derived platform may pick its own license, but copying GPL-3.0 modules into it
-makes the combined work GPL-3.0.  Details: `docs/Licensing.md`.
+makes the combined work GPL-3.0.
+
+Two things this paragraph deliberately does **not** say, because they are not
+true: that the DLL is "MIT code only", and that the YRpp parts of it are
+licensed at all.  The MIT grant covers this repository's source; the inline
+engine-call thunks the compiler emits from YRpp's headers are in the binary
+under no grant, and there is no permission from YRpp's authors that the base
+could pass on.  See the "What a built DLL actually contains" section of
+`NOTICE.md`.  Only **v2.1.1 and later** binaries are published - the v2.0.0 and
+v2.1.0 attachments were withdrawn on 2026-11-24.  Details: `docs/Licensing.md`.
 
 ## 中文简介
 
@@ -446,9 +471,12 @@ INI、宿主检测、功能开关、扩展存储、存档、事件、命令这�
 
 当前 `v2.1.1` 是**空基座 + 两个示例模块**（示例只统计 `UnitClass` 创建/销毁、读一个
 rules 键），本身不含玩法功能。硬依赖只有 `gamemd.exe` + SyringeEx；Ares / Phobos /
-Kratos 只做检测和日志，派生平台可注册自己的私有宿主。许可：基座 MIT，产物中不含任何
-第三方 copyleft 实现（`QueueClass.h` 带 GPL 声明但从不被实例化，见 `NOTICE.md`）。
-各版本的具体变更见 `CHANGELOG.md`。
+Kratos 只做检测和日志，派生平台可注册自己的私有宿主。许可：基座源码 MIT，产物中不含任何
+第三方 copyleft 实现（`QueueClass.h` 带 GPL 声明但从不被实例化）——但**产物也不是“全
+MIT”**：编译器会从 YRpp 其它头文件的内联跳板生成机器码，那部分没有任何许可，基座也无法
+代 YRpp 授权。`v2.0.0` / `v2.1.0` 的二进制附件已于 2026-11-24 撤下，只发布 `v2.1.1`
+及以后。详见 `NOTICE.md` 的 "What a built DLL actually contains" 与 "Published
+binaries"。各版本的具体变更见 `CHANGELOG.md`。
 
 自动化检查：16 个引擎无关单测（1,353 checks）、13 项静态检查、两个 Wine 探针；
 这些检查不能替代一次实机运行。
@@ -457,7 +485,7 @@ Kratos 只做检测和日志，派生平台可注册自己的私有宿主。许�
 
 ```bash
 scripts/linux/build_linux.sh Release --build-type RELEASE   # Wine 里的真 MSVC
-VCS_GAMEMD_EXE=/path/to/gamemd.exe python3 scripts/verify_build.py   # 静态自检
+VCS_GAMEMD_EXE=/path/to/gamemd.exe python3 scripts/verify_build.py --strict  # 静态自检（发布口径）
 python3 scripts/linux/check_eol.py                         # 行尾检查
 scripts/linux/load_probe.sh                                # Wine 下 LoadLibrary 探针
 scripts/linux/run_tests.sh                                 # 单元测试（引擎无关）
@@ -465,4 +493,6 @@ scripts/linux/bench_store.sh                               # 扩展存储微基�
 ```
 
 `verify_build.py` 的离线 hook 窗口校验需要钉版 `gamemd.exe`：不传
-`VCS_GAMEMD_EXE`（或 `--gamemd`）时该项显式 SKIP，而不是 PASS。
+`VCS_GAMEMD_EXE`（或 `--gamemd`）时该项显式 SKIP，而不是 PASS。**发布验收必须加
+`--strict`**：任何 SKIP 都算失败——没装 `external/YRpp` 时许可检查只能查源码、查不了
+钉版树的 copyleft 文件集，这种“没跑成”的门禁不能当通过。

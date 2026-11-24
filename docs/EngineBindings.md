@@ -426,8 +426,13 @@ and routes it back on every machine.
 
 Wire format: an event is the engine's 111-byte `EventClass` record (type, executed
 flag, house index, frame, 104-byte data union); the platform writes its payload
-into the data union and queues the record with `EventClass::OutList.Add` - the
-same mechanism the rest of the ecosystem uses for custom event types.  The
+into the data union and appends the record to the engine's out queue itself, with
+its own code against the layout measured in `gamemd.exe` (`QueueEventForEngine`
+in `src/Engine/Hooks.Events.cpp` - capacity check, slot copy, tick stamp, tail
+wrap, count increment, all pinned by `static_assert`s).  It does **not** call
+`EventClass::OutList.Add`: that member is defined inline in YRpp's
+GPL-3.0-or-later `QueueClass.h`, and the call would compile it into the DLL (see
+`NOTICE.md`); `scripts/check_copyleft.py` fails the build when it reappears.  The
 record layout is asserted in `src/Engine/EngineCompat.h`.
 
 The payload contract is a **same-build requirement**: every peer must run a

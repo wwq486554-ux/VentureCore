@@ -175,9 +175,12 @@ What is checked
 
 Exit status is 0 when no check fails and 1 otherwise.  A skipped check (see
 check 10) is reported as ``[SKIP]`` and counted in the result line - it is not a
-pass, but it does not fail the run either.  The expected strings and ids live in
-the constants below; when the platform is renamed (see docs/Renaming.md) update
-them together with the rest of the rename.
+pass, but it does not fail the run either.  **Release acceptance runs with
+``--strict``**, which turns every skipped check into a failure: a gate that could
+not run (no installed ``external/YRpp`` for the licensing audit, no ``--gamemd``
+for the hook windows) must not be mistaken for a gate that passed.  The expected
+strings and ids live in the constants below; when the platform is renamed (see
+docs/Renaming.md) update them together with the rest of the rename.
 """
 
 from __future__ import annotations
@@ -345,6 +348,28 @@ class Check:
         # [SKIP], never as [PASS], and it does not fail the run - but the result
         # line counts it so a skipped check cannot masquerade as a pass.
         self.skipped = skipped
+
+
+def apply_strict(checks: Sequence[Check]) -> List[Check]:
+    """Turn every SKIPPED check into a failure (``--strict`` release acceptance).
+
+    A skipped gate did not run: without an installed ``external/YRpp`` the
+    licensing audit can only check the sources, not the copyleft file set of the
+    pinned tree, and without ``--gamemd`` the hook windows are unverified.  A
+    release is not accepted on gates that did not run.
+    """
+    result: List[Check] = []
+    for check in checks:
+        if not check.skipped:
+            result.append(check)
+            continue
+        reason = (check.detail + " - " if check.detail else "")
+        result.append(Check(
+            False, check.title,
+            "%s--strict: this gate did not run and release acceptance does not "
+            "accept a skipped gate" % reason,
+            check.extra))
+    return result
 
 
 def print_report(checks: Sequence[Check]) -> None:
@@ -1558,6 +1583,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
              "omitted the environment variable $%s is used, and when neither is "
              "set the check is reported as SKIP (default: unset)"
              % GAMEMD_ENV_VAR)
+    parser.add_argument(
+        "--strict", action="store_true",
+        help="fail the run when any check is SKIPPED (release acceptance: every "
+             "gate must actually have run - the licensing audit needs "
+             "external/YRpp, check 10 needs --gamemd/$%s)" % GAMEMD_ENV_VAR)
     args = parser.parse_args(argv)
 
     dll_path = resolve_dll_path(args.dll)
@@ -1671,6 +1701,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     # Licensing: one YRpp header (QueueClass.h) is GPL-3.0-or-later with inline
     # members, so calling one of them would put the shipped DLL under GPL-3.0.
     checks.append(check_copyleft_instantiation())
+
+    if args.strict:
+        checks = apply_strict(checks)
 
     print_report(checks)
     return 0 if all(check.ok for check in checks) else 1

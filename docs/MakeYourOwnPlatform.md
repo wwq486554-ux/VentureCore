@@ -430,6 +430,12 @@ Before declaring a feature done:
 5. State your license.  The base is MIT; your own modules can be any license as
    long as you keep the MIT notice.  If you copy GPL-3.0 modules, the combined
    work must be GPL-3.0 - see `docs/Licensing.md`.
+6. Say what the binary is, not just what the source is.  The MIT grant covers the
+   source *you* have the right to license; the DLL also carries code the compiler
+   emitted from YRpp's inline headers, which is under no grant (`NOTICE.md`, "What
+   a built DLL actually contains").  Do not describe your release as "MIT code
+   only" - state your own license and leave the YRpp-derived portions unclaimed,
+   as the base does in its own `NOTICE.md`.
 
 ## Don't
 

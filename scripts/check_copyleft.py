@@ -36,22 +36,43 @@ What is checked
    that instantiate the GPL template.  The deprecated ``AddEvent(...)`` helper is
    rejected as well because it calls ``OutList.Add`` itself.
 
+4. **No member is called on an alias of an engine queue object.**  ``auto& q =
+   EventClass::OutList; q.Add(e);`` reaches the same template with the object
+   name one indirection away (reported against v2.1.1, issue #1).  Every
+   identifier assigned from a queue instance in a file is remembered, and a call
+   to one of the header's member *functions* on that identifier is a violation
+   too.  Reading the queue's fields through the layout mirror is not - that is
+   what the platform itself does.
+
 The scan is **lexical**: C/C++ comments and string/character literals are
 stripped before the patterns run, so the documentation comments that explain
 this very rule do not trip it.  It is a source gate, not a proof about the
 binary; the release artefact is additionally inspected by hand when the queue
 code changes (the appendix of ``docs/EventChannel.md`` describes the shape).
 
+Known limits of a lexical gate: an alias that crosses a function boundary (a
+queue reference passed as a parameter and called there), a chain
+(``auto& q = p;`` where ``p`` is the alias), and ``operator[]`` through an alias
+(``q[i]``) are not detected.  The gate covers the shapes that a normal edit
+produces; a review of a change that touches ``src/Engine/Hooks.Events.cpp``
+still has to look at the diff.
+
 Usage
 -----
     scripts/check_copyleft.py               # run the audit (exit 1 on a violation)
     scripts/check_copyleft.py --quiet       # only report problems
+    scripts/check_copyleft.py --strict      # a SKIP is a failure (release acceptance)
     scripts/check_copyleft.py --self-check  # prove the scanner itself works
 
 ``scripts/verify_build.py`` runs the same ``audit()`` as one of its release-gate
 checks, so a release cannot be built from sources that reintroduce the call.
+Release acceptance runs both with ``--strict``: the file-set half of the audit
+needs an installed ``external/YRpp``, and an artefact is not released from a
+checkout where that half could not run (reported as SKIP otherwise - a missing
+dependency must not turn into a pass).
 
-Exit status: 0 when clean, 1 on a violation or a broken self-check.
+Exit status: 0 when clean, 1 on a violation, on a broken self-check, or on a
+SKIP under ``--strict``.
 """
 
 from __future__ import annotations
@@ -101,6 +122,21 @@ QUEUE_INSTANCE_NAMES: Tuple[str, ...] = ("OutList", "DoList", "MegaMissionList")
 QUEUE_MEMBER_CALL_RE = re.compile(
     r"\b(?:%s)\s*(?:\.|->)\s*[A-Za-z_]\w*\s*\(" %
     "|".join(re.escape(name) for name in QUEUE_INSTANCE_NAMES))
+
+# The member *functions* declared in such a header (QueueClass.h at the pinned
+# revision).  Only calls are rejected: the platform reads the queue's data
+# members through its own layout mirror (``src/Engine/Hooks.Events.cpp``), which
+# is not an instantiation of the template.
+QUEUE_MEMBER_FUNCTION_NAMES: Tuple[str, ...] = (
+    "Add", "Init", "Next", "First", "GetHead", "GetTail", "GetArray")
+
+# ``auto& q = EventClass::OutList;`` / ``auto* p = &DoList;`` - the bypass
+# reported against v2.1.1.  Capture the identifier on the left of the ``=``.
+QUEUE_ALIAS_RE = re.compile(
+    r"\b([A-Za-z_]\w*)\s*(?:&|\*)?\s*(?:const\s+)?=\s*[^;=]*?"
+    r"\b(?:EventClass\s*::\s*)?(?:%s)\b"
+    % "|".join(re.escape(name) for name in QUEUE_INSTANCE_NAMES))
+
 # ``EventClass::AddEvent`` is deprecated in YRpp but still calls OutList.Add.
 QUEUE_HELPER_CALL_RE = re.compile(r"\bAddEvent\s*\(")
 IDENTIFIER_RES: Tuple[Tuple[str, re.Pattern], ...] = tuple(
@@ -108,6 +144,16 @@ IDENTIFIER_RES: Tuple[Tuple[str, re.Pattern], ...] = tuple(
     for name in COPYLEFT_TYPE_NAMES)
 
 MAX_REPORTED_HITS = 10
+
+
+def alias_member_call_re(alias_names: Sequence[str]) -> Optional[re.Pattern]:
+    """Match a queue member *call* on one of the given identifiers."""
+    if not alias_names:
+        return None
+    return re.compile(
+        r"\b(?:%s)\s*(?:\.|->)\s*(?:%s)\s*\("
+        % ("|".join(re.escape(name) for name in sorted(set(alias_names))),
+           "|".join(re.escape(name) for name in QUEUE_MEMBER_FUNCTION_NAMES)))
 
 
 def strip_cpp_comments(text: str) -> str:
@@ -212,8 +258,18 @@ def find_queue_violations(repo_root: Path) -> List[str]:
                 continue
             code = strip_cpp_comments(text)
             relative = path.relative_to(repo_root).as_posix()
+
+            # Identifiers bound to a queue object anywhere in this file.  The
+            # alias check is per file because the binding and the call may sit
+            # in different functions of the same translation unit.
+            aliases = {match.group(1) for match in QUEUE_ALIAS_RE.finditer(code)}
+            local_patterns = list(patterns)
+            alias_pattern = alias_member_call_re(sorted(aliases))
+            if alias_pattern is not None:
+                local_patterns.append(alias_pattern)
+
             for number, line in enumerate(code.splitlines(), 1):
-                if any(pattern.search(line) for pattern in patterns):
+                if any(pattern.search(line) for pattern in local_patterns):
                     hits.append("%s:%d: %s" % (relative, number, line.strip()[:140]))
 
     return hits
@@ -334,6 +390,46 @@ def self_check() -> int:
         if status != "skip":
             failures.append("(f) audit() reported %r without an installed YRpp" % (status,))
 
+        # (g) the alias bypass reported against v2.1.1 is detected
+        (root / "src" / "bad.cpp").write_text(
+            "void send(const EventClass& e) {\n"
+            "    auto& q = EventClass::OutList;\n"
+            "    q.Add(e);\n"
+            "    auto* p = &EventClass::DoList;\n"
+            "    p->Init();\n"
+            "}\n",
+            encoding="utf-8")
+        hits = find_queue_violations(root)
+        if not any("bad.cpp:3" in hit for hit in hits):
+            failures.append("(g) a member call through a reference alias was not "
+                            "detected")
+        if not any("bad.cpp:5" in hit for hit in hits):
+            failures.append("(g) a member call through a pointer alias was not "
+                            "detected")
+
+        # (h) reading the queue through the layout mirror (what the base does)
+        # must stay clean, and so must a member named like another class's
+        (root / "src" / "bad.cpp").write_text(
+            "struct EventOutQueue { int Count; int Tail; EventClass Array[128]; };\n"
+            "bool push(const EventClass& e) {\n"
+            "    EventOutQueue& queue =\n"
+            "        *reinterpret_cast<EventOutQueue*>(&EventClass::OutList);\n"
+            "    if (queue.Count >= 128) return false;\n"
+            "    queue.Array[queue.Tail] = e;\n"
+            "    queue.Count += 1;\n"
+            "    return true;\n"
+            "}\n",
+            encoding="utf-8")
+        if find_queue_violations(root):
+            failures.append("(h) the layout-mirror pattern was reported: %r"
+                            % (find_queue_violations(root),))
+
+        # (i) --strict turns the missing-dependency SKIP into a failure
+        if strict_exit_status(root / "missing", root) == 0:
+            failures.append("(i) --strict returned 0 for a SKIP")
+        if strict_exit_status(yrpp, root) != 0:
+            failures.append("(i) --strict failed a clean tree")
+
     if failures:
         for failure in failures:
             print("SELF-CHECK: FAIL - %s" % failure, file=sys.stderr)
@@ -343,12 +439,21 @@ def self_check() -> int:
     return 0
 
 
+def strict_exit_status(yrpp_dir: Path, repo_root: Path) -> int:
+    """Return what ``--strict`` would exit with for these inputs (0 = clean)."""
+    status, detail, _ = audit(yrpp_dir, repo_root)
+    return 0 if status == "pass" else 1
+
+
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(
         description="Fail when a copyleft-marked YRpp implementation is "
                     "compiled into the platform, or when the audited copyleft "
                     "file set of the pinned YRpp tree changes.")
     parser.add_argument("--quiet", action="store_true", help="only report problems")
+    parser.add_argument("--strict", action="store_true",
+                        help="treat SKIP as a failure (release acceptance: the "
+                             "audit must have run against the pinned tree)")
     parser.add_argument("--self-check", action="store_true",
                         help="verify the scanner itself with temporary fixtures")
     args = parser.parse_args(argv)
@@ -362,6 +467,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         if not args.quiet:
             print("check_copyleft: OK - %s" % detail)
         return 0
+
+    if status == "skip" and args.strict:
+        print("check_copyleft: FAIL - %s" % detail, file=sys.stderr)
+        print("               --strict is on: release acceptance requires the "
+              "audit to run against the pinned tree\n"
+              "               (run scripts/linux/fetch_yrpp.sh first)",
+              file=sys.stderr)
+        return 1
 
     print("check_copyleft: %s - %s"
           % ("SKIP" if status == "skip" else "FAIL", detail), file=sys.stderr)

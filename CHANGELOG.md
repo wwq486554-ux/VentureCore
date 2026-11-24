@@ -7,6 +7,80 @@ The project uses semantic versioning.  The pre-1.0 samples carried an
 `-experimental` suffix in the DLL version resource; **`1.0.0` (2026-11-11) is the
 first stable release** and the stable contracts are listed in `README.md`.
 
+## [Unreleased]
+
+**Licensing remediation, second half (issue #1, follow-up review).**  The
+reviewer confirmed the v2.1.1 code fix - the queue append no longer compiles
+`QueueClass::Add` - and then raised what that fix did not settle: the claim that
+the shipped DLL is "MIT-licensed code only" has no basis while code generated
+from other YRpp headers is in the image, and the `v2.0.0` / `v2.1.0` attachments
+were still being distributed with the GPL-3.0-or-later implementation inside.
+No code is involved: these are documentation, distribution and tooling fixes on
+top of 2.1.1, committed without a version bump and without a new release - the
+published artefact does not change.  They are recorded here so the correction
+survives until the base is next versioned.
+
+### Changed
+
+- **"The DLL is MIT code only" is gone.**  `NOTICE.md` and `docs/Licensing.md`
+  now say what is true instead: the MIT grant covers this repository's source;
+  code the compiler emits from YRpp's inline headers (`JMP_THIS` thunks,
+  `DEFINE_REFERENCE` bindings, template helpers - e.g. `INIClass::ReadBool`,
+  `YRMemory::Allocate`) is in the binary under **no grant at all**; and there is
+  no permission from YRpp's authors that this base could pass on.  The new
+  `NOTICE.md` section "What a built DLL actually contains" also records that
+  `StaticInits.cpp` is compiled but contributes nothing to the image - every
+  function in it is unreferenced and `/Gy` + `/OPT:REF` drop them, and no such
+  symbol appears in the v2.1.1 `.pdb`.
+- **The `v2.0.0` and `v2.1.0` binary attachments were withdrawn** on 2026-11-24
+  (issue #1): both images contained the inline GPL-3.0-or-later
+  `QueueClass::Add` implementation and were being redistributed without the
+  corresponding notice and source arrangement.  The tags and their MIT source
+  trees stay available; only the prebuilt DLL/PDB are no longer offered, and only
+  v2.1.1 and later binaries are published.  Rationale in `NOTICE.md` ->
+  "Published binaries": this base is a template to fork and build from, so
+  withdrawing a stock binary costs no capability.
+- **Stale text synchronised.**  `external/README.md` no longer flattens YRpp to
+  "no license declaration" (repository level vs file level are now distinguished);
+  `docs/EngineBindings.md` describes the queue append the platform actually
+  performs instead of `EventClass::OutList.Add`; `README.md` and
+  `docs/Updating.md` name the release-acceptance mode.
+
+### Fixed
+
+- **An incremental build cannot ship a stale version resource.**
+  `scripts/linux/build_linux.sh` invalidated the compiled `src/version.rc` on a
+  git-stamp or compiler-flag change but not on a change to
+  `src/Core/PlatformVersion.h`, so bumping the version and building incrementally
+  produced a DLL whose `StringFileInfo` still carried the previous numbers while
+  the compiled-in literal had already moved - exactly the disagreement
+  `verify_build.py` rejects.  Found while preparing this change set; the resource
+  now depends on the version header too.
+- **The licensing gate catches an aliased queue.**  `scripts/check_copyleft.py`
+  only matched a member call written on the engine object itself, so
+  `auto& q = EventClass::OutList; q.Add(e);` passed.  Every identifier bound from
+  a queue object in a file is now remembered and a call to one of the header's
+  member *functions* through it is a violation too; `--self-check` covers that
+  shape and the layout-mirror pattern the base itself uses (which must stay
+  clean).  The scan is still lexical - an alias crossing a function boundary is
+  not followed, which the script and `docs/Updating.md` now state.
+- **Release acceptance fails on a skipped gate.**  Without an installed
+  `external/YRpp` the audit can only check this repository's own sources, and it
+  reported `[SKIP]` with exit status 0: a missing dependency could pass for a
+  pass.  `scripts/check_copyleft.py` and `scripts/verify_build.py` now take
+  `--strict`, which turns every SKIP into a failure, and the acceptance procedure
+  in `README.md` / `docs/Updating.md` runs with it.
+
+### Upgrade notes
+
+- Nothing to recompile and nothing to re-release: the 2.1.1 artefact is
+  unaffected, and this change set carries no version number.
+- The gate is stricter: a queue member called through an alias now fails the
+  build, and release acceptance with `--strict` fails when a gate did not run
+  (licensing audit without `external/YRpp`, hook windows without the engine).
+- If you published a binary built from 2.0.0 or 2.1.0, the reasoning above applies
+  to your artefact as well: it contains the GPL-3.0-or-later implementation.
+
 ## [2.1.1] - 2026-11-19
 
 **Licensing remediation (issue #1).**  The report asked how the GPL-3.0-or-later

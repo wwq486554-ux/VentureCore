@@ -63,19 +63,24 @@ and macro behaviour may all change.  The procedure, in order:
    reports the set of files in the new tree that carry a GPL/LGPL/AGPL notice.
    The current tree has exactly one (`QueueClass.h`, see `NOTICE.md`); a second
    one is a licensing review, not a routine bump.  The same script fails the
-   release gate when the platform instantiates a member of such a header.
+   release gate when the platform instantiates a member of such a header -
+   directly, or through an alias bound to the engine object
+   (`auto& q = EventClass::OutList; q.Add(...)`).  The scan is lexical and does
+   not follow an alias that crosses a function boundary, so a pin update that
+   touches `src/Engine/Hooks.Events.cpp` still needs a read of the diff.
 
 7. Clean build and verify:
 
    ```bash
    scripts/linux/build_linux.sh Release --build-type RELEASE --clean
-   VCS_GAMEMD_EXE=/path/to/gamemd.exe python3 scripts/verify_build.py
+   VCS_GAMEMD_EXE=/path/to/gamemd.exe python3 scripts/verify_build.py --strict
    scripts/linux/load_probe.sh
    ```
 
    `VCS_GAMEMD_EXE` (or `--gamemd`) is the pinned engine executable for the
    offline hook-window check; without it that check is an explicit SKIP, not a
-   PASS.  The verifier also rejects a DLL whose `PlatformBuildType` is not
+   PASS - and `--strict` (the acceptance mode) turns every SKIP into a failure,
+   including the licensing audit's when `external/YRpp` is not installed.  The verifier also rejects a DLL whose `PlatformBuildType` is not
    `RELEASE` or whose git stamp does not match the working copy, so verify the
    artifact you are about to ship, not an older one.
 
@@ -104,7 +109,7 @@ Normal development loop:
 
    ```bash
    scripts/linux/build_linux.sh Release --build-type RELEASE
-   python3 scripts/verify_build.py
+   VCS_GAMEMD_EXE=/path/to/gamemd.exe python3 scripts/verify_build.py --strict
    scripts/linux/load_probe.sh
    ```
 
@@ -135,11 +140,12 @@ Checklist for a version bump:
    it for a stable release.
 2. Add a `CHANGELOG.md` section for the new version, dated.
 3. Rebuild with `--build-type RELEASE` for a release artefact and verify it with
-   `VCS_GAMEMD_EXE=<pinned gamemd.exe> python3 scripts/verify_build.py` (the
-   verifier expects the `VERSION_STRINGS` at the top of that file - currently
+   `VCS_GAMEMD_EXE=<pinned gamemd.exe> python3 scripts/verify_build.py --strict`
+   (the verifier expects the `VERSION_STRINGS` at the top of that file - currently
    `2.1.1.0` / `2.1.1`; update them in the same change as the version bump, and
    pass the engine executable so the offline hook-window check runs instead of
-   being skipped).
+   being skipped).  `--strict` is the acceptance mode: a SKIPPED check, for
+   example the licensing audit with no installed `external/YRpp`, fails the run.
 4. Run `scripts/linux/load_probe.sh`.
 5. Verify the version resource of the produced DLL, e.g.
    `winedump -j resource Release/VentureCore.dll` (or the Windows Explorer file

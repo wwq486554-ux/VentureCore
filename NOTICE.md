@@ -12,7 +12,7 @@ distributed here.
 | --- | --- | --- | --- |
 | VentureCore base source | yes | MIT (`LICENSE.md`) | Copyright (c) 2026 The VentureCore Contributors |
 | `gamemd.exe` and game assets | no | proprietary (EA / Westwood) | the user must own a copy of Yuri's Revenge 1.001 |
-| YRpp (engine wrapper headers) | no | no repository-level license; 1 of 337 files (`QueueClass.h`) is GPL-3.0-or-later, and that file is never instantiated | external build dependency, fetched locally, pinned by commit |
+| YRpp (engine wrapper headers) | no | no repository-level license; 1 of 337 files (`QueueClass.h`) is GPL-3.0-or-later and is never instantiated; no terms at all for the rest | external build dependency, fetched locally, pinned by commit; its inline thunks are compiled into the DLL |
 | SyringeEx (`Syringe.exe`) | no | not covered; interface format only | used at run time; only the documented section format is used |
 | Ares | no | per its own project | optional host, detected at run time only |
 | Phobos | no | per its own project | optional host, detected at run time only |
@@ -37,10 +37,49 @@ place that needs the engine's event out queue - `EventClass::OutList`, in
 against the queue layout measured in `gamemd.exe` (`Count` at `0x00A802C8`,
 timestamps at `0x00A83A54`, i.e. `+0x378C`); `QueueClass.h` is used only for its
 declaration, as the type of the engine object.  The release gate fails when a
-copyleft-marked YRpp header is used through one of its members, and when the set
-of copyleft-marked files in the pinned tree changes (`scripts/check_copyleft.py`,
-wired into `scripts/verify_build.py`).  The distributed DLL is consequently built
-from MIT-licensed code only, and is offered under the MIT grant in `LICENSE.md`.
+copyleft-marked YRpp header is used through one of its members (directly or
+through an alias bound to the engine object), and when the set of copyleft-marked
+files in the pinned tree changes (`scripts/check_copyleft.py`, wired into
+`scripts/verify_build.py`).
+
+### What a built DLL actually contains
+
+**The MIT grant in `LICENSE.md` covers this repository's own source code.  It
+does not, and cannot, cover the rest of what the compiler puts into the binary.**
+Being precise about the difference is the point of this section:
+
+* **VentureCore's own code** - everything under `src/`, `include/` and `tests/`
+  - is MIT, and the DLL carries its compiled form.
+* **Code generated from YRpp headers is also in the DLL.**  YRpp is not only
+  declarations: `JMP_THIS` / `JMP` engine-call thunks, `DEFINE_REFERENCE`
+  bindings and template helpers are written *inline in the headers*, so the
+  compiler emits machine code from YRpp's own text wherever the platform calls
+  one.  Examples present in the v2.1.1 image (confirmed from its `.pdb`):
+  `INIClass::ReadBool` / `ReadString` / `ReadInteger` (`CCINIClass.h`)
+  and `YRMemory::Allocate` / `AllocateChecked` (`Memory.h`).  YRpp states no terms
+  for any of that, so those bytes are under **no grant at all** - not MIT, not
+  GPL.  Every platform that compiles against YRpp - Phobos and its forks, this
+  base, anything built from it - is in the same position.
+* **`StaticInits.cpp` is compiled but not shipped.**  That file is the one
+  substantial piece of YRpp *authorship* the build pulls in; every function it
+  defines is unreferenced by this platform, and `FunctionLevelLinking` (/Gy, see
+  `VentureCore.props`) plus the linker's `/OPT:REF` drop them from the image.
+  The v2.1.1 `.pdb` contains not a single symbol of it
+  (`SlaveManagerClass::ZeroOutSlaves`, `HouseClass::CountOwnedNow`,
+  `TechnoClass::GetIonCannonValue`, ...).  **That holds only as long as nothing
+  calls them**: calling one puts that function, and only that function, back into
+  the binary.
+
+### No additional permission exists
+
+There is no written permission, exception or waiver from YRpp's authors covering
+this use, and this project does not claim one.  It makes **no grant of any kind
+on YRpp's behalf**, and a derived platform cannot obtain such a grant from it
+either.  The honest summary of a distributed VentureCore DLL is therefore:
+*MIT for VentureCore's code, and no licensing claim whatsoever about the
+YRpp-derived portions*.  A derived platform should describe its own artefacts the
+same way rather than repeating this base's MIT notice as if it covered
+everything in the image.
 
 The rest of the dependency is handled as before:
 
@@ -56,10 +95,23 @@ The rest of the dependency is handled as before:
 * only public headers and `StaticInits.cpp` from that external checkout are
   compiled - no YRpp source is copied into this repository.
 
-The MIT grant above therefore covers VentureCore's own code, not YRpp.  A derived
-platform must make the same separation, must not vendor YRpp, and must not
-instantiate the copyleft-marked header either; run `scripts/check_copyleft.py`
+A derived platform must make the same separation, must not vendor YRpp, and must
+not instantiate the copyleft-marked header either; run `scripts/check_copyleft.py`
 after a pin update or before adding a new engine call.
+
+## Published binaries
+
+Only the current release line (**v2.1.1 and later**) is distributed as a
+prebuilt DLL/PDB.  The `v2.0.0` and `v2.1.0` attachments were **withdrawn on
+2026-11-24**: both images incorporated the GPL-3.0-or-later `QueueClass::Add`
+implementation inline, so they were combined works distributed without the
+corresponding GPL notice and source arrangement.  Withdrawing them removes the
+problem instead of papering over it - this base is a template, and its normal use
+is to fork the repository and build your own platform, not to run a stock binary.
+
+The tags and their source trees are unchanged and remain available: they are MIT
+source, and building from them reproduces exactly the artefact that is no longer
+offered.  See issue #1 for the report and the handling.
 
 ## SyringeEx
 
