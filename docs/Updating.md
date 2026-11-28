@@ -150,6 +150,10 @@ Checklist for a version bump:
 5. Verify the version resource of the produced DLL, e.g.
    `winedump -j resource Release/VentureCore.dll` (or the Windows Explorer file
    properties), and confirm `PlatformBuildType=RELEASE`.
+6. Publish the tag and the notes.  **Attach no DLL and no PDB**: this repository
+   publishes source only (`NOTICE.md` -> "Published binaries").  A build made
+   locally stays local; if a reference build helps the release notes, record its
+   `GitCommit` / `YrppCommit` strings and the check results instead of the file.
 
 ## 4. Updating feature switches and INI schema
 

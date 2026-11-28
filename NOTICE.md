@@ -11,6 +11,7 @@ distributed here.
 | Component | Distributed here | License / terms | Notes |
 | --- | --- | --- | --- |
 | VentureCore base source | yes | MIT (`LICENSE.md`) | Copyright (c) 2026 The VentureCore Contributors |
+| Prebuilt `VentureCore.dll` / `.pdb` | **no** | - | source-only: no binary is attached to any release; see "Published binaries" |
 | `gamemd.exe` and game assets | no | proprietary (EA / Westwood) | the user must own a copy of Yuri's Revenge 1.001 |
 | YRpp (engine wrapper headers) | no | no repository-level license; 1 of 337 files (`QueueClass.h`) is GPL-3.0-or-later and is never instantiated; no terms at all for the rest | external build dependency, fetched locally, pinned by commit; its inline thunks are compiled into the DLL |
 | SyringeEx (`Syringe.exe`) | no | not covered; interface format only | used at run time; only the documented section format is used |
@@ -79,7 +80,7 @@ Being precise about the difference is the point of this section:
 There is no written permission, exception or waiver from YRpp's authors covering
 this use, and this project does not claim one.  It makes **no grant of any kind
 on YRpp's behalf**, and a derived platform cannot obtain such a grant from it
-either.  The honest summary of a distributed VentureCore DLL is therefore:
+either.  The honest summary of a DLL built from this base is therefore:
 *MIT for VentureCore's code, and no licensing claim whatsoever about the
 YRpp-derived portions*.  A derived platform should describe its own artefacts the
 same way rather than repeating this base's MIT notice as if it covered
@@ -105,24 +106,66 @@ after a pin update or before adding a new engine call.
 
 ## Published binaries
 
-Only the current release line (**v2.1.1 and later**) is distributed as a
-prebuilt DLL/PDB.  The `v2.0.0` and `v2.1.0` attachments were **withdrawn on
-2026-11-24**: both images incorporated the GPL-3.0-or-later `QueueClass::Add`
-implementation inline, so they were combined works distributed without the
-corresponding GPL notice and source arrangement.  Withdrawing them removes the
-problem instead of papering over it - this base is a template, and its normal use
-is to fork the repository and build your own platform, not to run a stock binary.
+**This repository publishes no binaries.**  No DLL or PDB is attached to any
+release, and none will be: a release is a tag (the source tree) plus notes.  The
+source archives GitHub attaches to a tag carry this repository's MIT source only
+- YRpp is an external checkout fetched with `scripts/linux/fetch_yrpp.sh` and is
+not vendored - so nothing compiled from YRpp headers is distributed from here.
 
-The tags and their source trees are unchanged and remain available: they are MIT
-source, and building from them reproduces exactly the artefact that is no longer
-offered.  See issue #1 for the report and the handling.
+A binary that you build yourself is a different matter.  It carries the code the
+compiler emits from YRpp's inline headers, described above in "What a built DLL
+actually contains", and those bytes are under no grant.  What may be done with
+such a binary is a question for YRpp's authors; a licence on your own code does
+not settle it, and this base neither claims nor can supply a grant for it.
 
-The same applies to the wording in this file.  **The `v2.1.1` tag still carries
-the sentence "The distributed DLL is consequently built from MIT-licensed code
-only"**, introduced by that release and removed here.  A published tag is not
-rewritten - its SHA is what readers and reviewers verify against - so the
-correction lives on `main` plus an errata note on the v2.1.1 release page; the
-v2.1.1 artefact itself is unaffected.
+### Withdrawn binaries (v2.0.0, v2.1.0, v2.1.1)
+
+Prebuilt DLL/PDB attachments were offered until 2026-11-28.  They were withdrawn
+because each image redistributed third-party code without a basis this repository
+could provide:
+
+* `v2.0.0` and `v2.1.0` (withdrawn 2026-11-24) also compiled YRpp's
+  GPL-3.0-or-later `QueueClass::Add` implementation inline.  Those images were
+  combined works distributed without the corresponding GPL notice and
+  corresponding-source arrangement.
+* `v2.1.1` (withdrawn 2026-11-28) no longer instantiated `QueueClass`, but still
+  carried the unlicensed code the compiler emits from other YRpp inline headers -
+  the same condition as any binary built from this base, and the reason no binary
+  is offered at all from now on.
+
+Withdrawal stops **further** distribution from these pages.  It does not
+retroactively complete the notice and corresponding-source obligations of
+distributions already made, and it does not revoke rights a recipient has already
+obtained.  For a copy that is already out there, the corresponding source is the
+tag tree, and the build inputs are on record:
+
+| Withdrawn binary | Corresponding source | Tag commit | YRpp pin | Build command |
+| --- | --- | --- | --- | --- |
+| `v2.0.0` | the `v2.0.0` tag tree | `db2bce1` | `c6c522f7` | `scripts/linux/build_linux.sh Release --build-type RELEASE` (or `VentureCore.sln`, `Release\|Win32`) |
+| `v2.1.0` | the `v2.1.0` tag tree | `0123ec3` | `c6c522f7` | same |
+| `v2.1.1` | the `v2.1.1` tag tree | `ec85436` | `c6c522f7` | same |
+
+Those tag trees are MIT for this repository's own source (`LICENSE.md`).  The
+third-party portions of a rebuilt image are as described earlier in this file: the
+`QueueClass.h` part is GPL-3.0-or-later - GPL-3.0 terms apply to it, including
+licence/copyright notice and complete corresponding source - while the rest of
+YRpp states no terms, so redistributing a build needs a grant that does not exist
+and that this repository cannot give.  A rebuild is not byte-identical to a
+withdrawn file (the embedded build stamp differs); the `GitCommit` and
+`YrppCommit` strings in a copy's version resource identify which tag and pin it
+came from.
+
+The tags and their source trees are unchanged and remain available.  See issue #1
+for the report and the handling.
+
+### Errata in the v2.1.1 release text
+
+**The `v2.1.1` tag still carries the sentence "The distributed DLL is
+consequently built from MIT-licensed code only"**, introduced by that release and
+removed here.  A published tag is not rewritten - its SHA is what readers and
+reviewers verify against - so the correction lives on `main` plus an errata note
+on the v2.1.1 release page.  The v2.1.1 binary has since been withdrawn as well;
+the release page records both the errata and the withdrawal.
 
 ## SyringeEx
 

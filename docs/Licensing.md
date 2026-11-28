@@ -9,6 +9,7 @@ components are **not** covered by the MIT grant.
 | Component | License | Distributed here? |
 | --- | --- | --- |
 | VentureCore base source (this repository) | MIT - see `LICENSE.md` | yes |
+| Prebuilt `VentureCore.dll` / `.pdb` | - | **no** - this repository publishes source only |
 | Venture feature packs (a separate repository) | GPL-3.0 (project policy) | no |
 | A platform you build from this base ("derived platform") | your choice, see below | your repository |
 | YRpp (engine wrapper headers) | no repository-level license; 1 of 337 files (`QueueClass.h`) is GPL-3.0-or-later and is never instantiated; no terms for the rest, but inline thunks from it are compiled into any DLL built here | no |
@@ -54,6 +55,10 @@ instantiating that header - but "no copyleft" is not "all MIT": the binary still
 carries unlicensed code generated from other YRpp headers (see the YRpp section
 below).  That part is the same for every platform built on YRpp, and no licence
 in this repository speaks to it.
+
+Because of that, **the base itself publishes no binary at all** (see "Published
+binaries"): what is offered here is source.  If you build and publish a platform
+of your own, that distribution is your decision and your statement to make.
 
 ## YRpp is not covered by the MIT license
 
@@ -117,14 +122,25 @@ See `NOTICE.md` for the full statement.
 
 ## Published binaries
 
-Only the current release line (**v2.1.1 and later**) is offered as a prebuilt
-DLL/PDB.  The `v2.0.0` and `v2.1.0` attachments were **withdrawn on 2026-11-24**:
-both images contained the inline `QueueClass::Add` implementation, i.e. a
-GPL-3.0-or-later portion, and were being redistributed without the corresponding
-notice and source arrangement.  Withdrawal is the fix that base merits - it is a
-template to fork and build from, not a runtime product, so no capability is lost.
-The tags and their MIT source trees remain available, and building from them
-reproduces exactly what is no longer offered.  Details: issue #1.
+**No binary is published from this repository.**  Releases are tags (the source
+tree) plus notes; no DLL or PDB is attached.  That is deliberate: a build of this
+base contains the unlicensed YRpp-derived code described in the previous section,
+so the honest thing to publish is the source under its MIT grant, not a binary
+whose third-party portions carry no grant this project can give.
+
+Prebuilt attachments were offered until 2026-11-28 and were then withdrawn:
+
+* `v2.0.0` / `v2.1.0` (2026-11-24) also contained the inline GPL-3.0-or-later
+  `QueueClass::Add` implementation, i.e. a copyleft portion redistributed without
+  the corresponding notice and source arrangement;
+* `v2.1.1` (2026-11-28) no longer instantiated `QueueClass`, but still carried the
+  unlicensed code emitted from other YRpp headers.
+
+Withdrawal stops further distribution from these pages; it does not retroactively
+complete the notice and corresponding-source obligations of distributions already
+made, and it does not revoke rights a recipient already has.  `NOTICE.md` ->
+"Withdrawn binaries" lists the tag commit, YRpp pin and build command that
+correspond to each withdrawn file.
 
 If you publish a platform derived from this base, state the same split on your
 own release page: what your code is licensed as, and that the YRpp-derived
@@ -164,10 +180,17 @@ outbound), unless a contribution file says otherwise.
   makes no claim on their behalf.  What the base can do is keep the GPL-3.0
   header out of the binary and describe the remainder accurately; that is what
   `NOTICE.md` and this document do.
-* *Can I redistribute an old binary that was published before v2.1.1?* - No.
-  The `v2.0.0` / `v2.1.0` attachments were withdrawn on 2026-11-24 for exactly
-  that reason (see "Published binaries"); rebuilding from a tag reproduces the
-  same artefact if you need it locally.
+* *Can I redistribute a binary published before the source-only change?* - The
+  `v2.0.0` / `v2.1.0` attachments were withdrawn on 2026-11-24 and the `v2.1.1`
+  one on 2026-11-28, so these pages no longer offer them.  Withdrawing an
+  attachment stops further distribution; it does not revoke a licence a recipient
+  already obtained, and it does not mean those binaries may simply be passed on
+  either.  Redistributing one has to satisfy the GPL-3.0 conditions that apply to
+  the `QueueClass.h` portion (licence and copyright notice, complete
+  corresponding source), and for the other copyrighted third-party code in the
+  image it needs a grant or other basis that covers it.  VentureCore's MIT
+  licence on its own code does not license the whole binary.  Rebuilding from the
+  tag is the supported way to obtain one locally.
 * *Can I sell a platform built on the base?* - The base allows it; the game,
   YRpp and optional host terms are separate and may forbid aspects of that.
 * *Can I copy GPL-3.0 modules into my MIT platform?* - No; the combined work

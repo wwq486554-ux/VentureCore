@@ -44,18 +44,24 @@ What is checked
    too.  Reading the queue's fields through the layout mirror is not - that is
    what the platform itself does.
 
-The scan is **lexical**: C/C++ comments and string/character literals are
-stripped before the patterns run, so the documentation comments that explain
-this very rule do not trip it.  It is a source gate, not a proof about the
-binary; the release artefact is additionally inspected by hand when the queue
-code changes (the appendix of ``docs/EventChannel.md`` describes the shape).
+The scan is **lexical**: C/C++ comments and the *contents* of string and
+character literals (raw strings included) are blanked before the patterns run,
+so the documentation comments that explain this very rule - and a literal such
+as ``const char* name = "QueueClass";`` - do not trip it.  Line breaks and line
+numbers are preserved.  Patterns are matched against the whole file rather than
+one line at a time, so a call broken over two lines
+(``EventClass::OutList`` newline ``.Add(e);``) is still a hit (reported against
+v2.1.1, issue #1).  It is a source gate, not a proof about the binary; the
+release artefact is additionally inspected by hand when the queue code changes
+(the appendix of ``docs/EventChannel.md`` describes the shape).
 
 Known limits of a lexical gate: an alias that crosses a function boundary (a
 queue reference passed as a parameter and called there), a chain
-(``auto& q = p;`` where ``p`` is the alias), and ``operator[]`` through an alias
-(``q[i]``) are not detected.  The gate covers the shapes that a normal edit
-produces; a review of a change that touches ``src/Engine/Hooks.Events.cpp``
-still has to look at the diff.
+(``auto& q = p;`` where ``p`` is the alias), ``operator[]`` through an alias
+(``q[i]``), and a call assembled at run time (a macro that glues the object and
+member names together) are not detected.  The gate covers the shapes that a
+normal edit produces; a review of a change that touches
+``src/Engine/Hooks.Events.cpp`` still has to look at the diff.
 
 Usage
 -----
@@ -156,16 +162,49 @@ def alias_member_call_re(alias_names: Sequence[str]) -> Optional[re.Pattern]:
            "|".join(re.escape(name) for name in QUEUE_MEMBER_FUNCTION_NAMES)))
 
 
-def strip_cpp_comments(text: str) -> str:
-    """Blank out comments while keeping every line break (and line numbers).
+def _is_raw_string_start(text: str, quote_index: int) -> bool:
+    """True when ``text[quote_index]`` opens a ``R"delim(...)delim"`` literal."""
+    position = quote_index - 1
+    if position < 0 or text[position] != "R":
+        return False
+    position -= 1
+    if position >= 1 and text[position] == "8" and text[position - 1] == "u":
+        position -= 2
+    elif position >= 0 and text[position] in "uUL":
+        position -= 1
+    return position < 0 or not (text[position].isalnum() or text[position] == "_")
 
-    String and character literals are kept as they are, so a ``//`` inside a
-    literal is not treated as a comment.  The result has the same number of
-    lines as the input; comment characters become spaces.
+
+def _raw_string_end(text: str, quote_index: int) -> Optional[int]:
+    """Return the index just past a raw string literal, or ``None``."""
+    position = quote_index + 1
+    limit = min(len(text), quote_index + 18)  # a d-char-seq is at most 16 chars
+    while position < limit and text[position] not in '(\n"':
+        position += 1
+    if position >= limit or text[position] != "(":
+        return None
+    terminator = ")" + text[quote_index + 1:position] + '"'
+    end = text.find(terminator, position + 1)
+    return None if end < 0 else end + len(terminator)
+
+
+def strip_cpp_comments(text: str) -> str:
+    """Blank out comments and literal contents while keeping every line break.
+
+    Line numbers are preserved: a removed character becomes a space and a line
+    break stays a line break.  String and character literal *contents* are
+    blanked too (the quotes are kept), so a keyword inside ``"..."`` is not a
+    hit and a ``//`` inside a literal is never mistaken for a comment.  Raw
+    string literals are recognised, so the quotes they contain cannot
+    desynchronise the scan.
     """
     out: List[str] = []
     index = 0
     length = len(text)
+
+    def blank(chunk: str) -> None:
+        for character in chunk:
+            out.append("\n" if character == "\n" else " ")
 
     while index < length:
         char = text[index]
@@ -189,20 +228,31 @@ def strip_cpp_comments(text: str) -> str:
                 index += 2
             continue
 
+        if char == '"' and _is_raw_string_start(text, index):
+            end = _raw_string_end(text, index)
+            if end is not None:
+                out.append('"')
+                blank(text[index + 1:end - 1])
+                out.append('"')
+                index = end
+                continue
+
         if char in ("'", '"'):
             quote = char
             out.append(char)
             index += 1
             while index < length:
                 current = text[index]
-                out.append(current)
                 if current == "\\" and index + 1 < length:
-                    out.append(text[index + 1])
+                    out.append("  ")
                     index += 2
                     continue
-                index += 1
                 if current == quote:
+                    out.append(quote)
+                    index += 1
                     break
+                out.append("\n" if current == "\n" else " ")
+                index += 1
             continue
 
         out.append(char)
@@ -243,9 +293,9 @@ def find_copyleft_files(tree: Path) -> Dict[str, Tuple[int, str]]:
 def find_queue_violations(repo_root: Path) -> List[str]:
     """Return ``file:line: text`` for every forbidden use in this repository."""
     hits: List[str] = []
-    patterns = [pattern for _, pattern in IDENTIFIER_RES]
-    patterns.append(QUEUE_MEMBER_CALL_RE)
-    patterns.append(QUEUE_HELPER_CALL_RE)
+    base_patterns = [pattern for _, pattern in IDENTIFIER_RES]
+    base_patterns.append(QUEUE_MEMBER_CALL_RE)
+    base_patterns.append(QUEUE_HELPER_CALL_RE)
 
     for directory in SOURCE_DIRS:
         tree = repo_root / directory
@@ -258,19 +308,29 @@ def find_queue_violations(repo_root: Path) -> List[str]:
                 continue
             code = strip_cpp_comments(text)
             relative = path.relative_to(repo_root).as_posix()
+            lines = code.splitlines()
 
             # Identifiers bound to a queue object anywhere in this file.  The
             # alias check is per file because the binding and the call may sit
             # in different functions of the same translation unit.
             aliases = {match.group(1) for match in QUEUE_ALIAS_RE.finditer(code)}
-            local_patterns = list(patterns)
+            patterns = list(base_patterns)
             alias_pattern = alias_member_call_re(sorted(aliases))
             if alias_pattern is not None:
-                local_patterns.append(alias_pattern)
+                patterns.append(alias_pattern)
 
-            for number, line in enumerate(code.splitlines(), 1):
-                if any(pattern.search(line) for pattern in local_patterns):
-                    hits.append("%s:%d: %s" % (relative, number, line.strip()[:140]))
+            # Match against the whole file, not one line at a time: a call may
+            # be broken over several lines (``EventClass::OutList`` newline
+            # ``.Add(e)``), which a per-line scan cannot see.
+            reported: Dict[int, None] = {}
+            for pattern in patterns:
+                for match in pattern.finditer(code):
+                    line = code.count("\n", 0, match.start()) + 1
+                    reported.setdefault(line, None)
+
+            for number in sorted(reported):
+                line_text = lines[number - 1].strip() if number <= len(lines) else ""
+                hits.append("%s:%d: %s" % (relative, number, line_text[:140]))
 
     return hits
 
@@ -429,6 +489,36 @@ def self_check() -> int:
             failures.append("(i) --strict returned 0 for a SKIP")
         if strict_exit_status(yrpp, root) != 0:
             failures.append("(i) --strict failed a clean tree")
+
+        # (j) a call broken over two lines is detected (reported against v2.1.1)
+        (root / "src" / "bad.cpp").write_text(
+            "bool send(const EventClass& e) {\n"
+            "    return EventClass::OutList\n"
+            "        .Add(e);\n"
+            "}\n",
+            encoding="utf-8")
+        hits = find_queue_violations(root)
+        if not any("bad.cpp:2" in hit for hit in hits):
+            failures.append("(j) a call split over two lines was not detected")
+
+        # (k) a keyword inside a string literal is not a hit
+        (root / "src" / "bad.cpp").write_text(
+            "const char* name = \"QueueClass\";\n"
+            "const char* call = \"EventClass::OutList.Add(e)\";\n",
+            encoding="utf-8")
+        if find_queue_violations(root):
+            failures.append("(k) a keyword inside a string literal was reported: %r"
+                            % (find_queue_violations(root),))
+
+        # (l) a raw string literal does not desynchronise the scan: the real
+        # call after it must still be found
+        (root / "src" / "bad.cpp").write_text(
+            "const char* raw = R\"(a \" b)\";\n"
+            "bool send(const EventClass& e) { return EventClass::OutList.Add(e); }\n",
+            encoding="utf-8")
+        hits = find_queue_violations(root)
+        if not any("bad.cpp:2" in hit for hit in hits):
+            failures.append("(l) a call after a raw string literal was not detected")
 
     if failures:
         for failure in failures:

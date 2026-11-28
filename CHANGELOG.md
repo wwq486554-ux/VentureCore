@@ -17,8 +17,13 @@ from other YRpp headers is in the image, and the `v2.0.0` / `v2.1.0` attachments
 were still being distributed with the GPL-3.0-or-later implementation inside.
 No code is involved: these are documentation, distribution and tooling fixes on
 top of 2.1.1, committed without a version bump and without a new release - the
-published artefact does not change.  They are recorded here so the correction
-survives until the base is next versioned.
+2.1.1 binary itself is unchanged (and has since been withdrawn with the earlier
+ones).  They are recorded here so the correction survives until the base is next
+versioned.
+
+A further round (2026-11-28) closed the remaining gaps: the repository stops
+publishing binaries altogether, records what the withdrawn releases were built
+from, and fixes two defects in the licensing gate itself.
 
 ### Changed
 
@@ -38,15 +43,37 @@ survives until the base is next versioned.
   (issue #1): both images contained the inline GPL-3.0-or-later
   `QueueClass::Add` implementation and were being redistributed without the
   corresponding notice and source arrangement.  The tags and their MIT source
-  trees stay available; only the prebuilt DLL/PDB are no longer offered, and only
-  v2.1.1 and later binaries are published.  Rationale in `NOTICE.md` ->
-  "Published binaries": this base is a template to fork and build from, so
-  withdrawing a stock binary costs no capability.
+  trees stay available; the prebuilt DLL/PDB are no longer offered.  (The
+  remaining v2.1.1 attachments followed later - see "The repository publishes no
+  binaries" below.)  Rationale in `NOTICE.md` -> "Published binaries": this base
+  is a template to fork and build from, so withdrawing a stock binary costs no
+  capability.
 - **Stale text synchronised.**  `external/README.md` no longer flattens YRpp to
   "no license declaration" (repository level vs file level are now distinguished);
   `docs/EngineBindings.md` describes the queue append the platform actually
   performs instead of `EventClass::OutList.Add`; `README.md` and
   `docs/Updating.md` name the release-acceptance mode.
+- **The repository publishes no binaries.**  The `v2.1.1` DLL/PDB attachments are
+  withdrawn (2026-11-28), joining `v2.0.0` / `v2.1.0` (2026-11-24); a release is
+  now a tag plus notes.  Every build of this base carries the code the compiler
+  emits from YRpp's inline headers, and that code is under no grant - so a binary
+  is the one artefact whose third-party portions this project cannot license.
+  Publishing source and letting the builder decide is the position that claims
+  nothing it cannot back: "no copyleft" was true of the queue, but the rest of the
+  image was never ours to license.  `NOTICE.md` ("Published binaries"),
+  `docs/Licensing.md`, `README.md`, `docs/Updating.md` and
+  `docs/MakeYourOwnPlatform.md` state the policy; the release checklist no longer
+  attaches files.
+- **The withdrawn releases are accounted for.**  `NOTICE.md` ->
+  "Withdrawn binaries" lists, for each of `v2.0.0` (`db2bce1`), `v2.1.0`
+  (`0123ec3`) and `v2.1.1` (`ec85436`), the tag that is the corresponding source,
+  the YRpp pin (`c6c522f7`), the build command, and how a copy is matched to its
+  tag (the `GitCommit` / `YrppCommit` strings in its version resource).  The same
+  section states what withdrawal does **not** do: it stops further distribution,
+  it does not retroactively complete the notice and corresponding-source
+  obligations of distributions already made, and it does not revoke a right a
+  recipient already has.  The FAQ answer that used to say an old binary cannot be
+  redistributed is replaced by that distinction in `docs/Licensing.md`.
 
 ### Fixed
 
@@ -72,16 +99,32 @@ survives until the base is next versioned.
   pass.  `scripts/check_copyleft.py` and `scripts/verify_build.py` now take
   `--strict`, which turns every SKIP into a failure, and the acceptance procedure
   in `README.md` / `docs/Updating.md` runs with it.
+- **Two defects in `scripts/check_copyleft.py`.**  (a) The gate matched its
+  patterns one line at a time, so a call broken over two lines -
+  `EventClass::OutList` newline `.Add(e);` - passed.  Patterns are now matched
+  against the whole comment-stripped file and the line is taken from the match
+  offset, so that call is reported at its first line.  (b) The scanner said it
+  stripped string literals but kept them, and `const char* label = "QueueClass";`
+  was reported as naming the copyleft type.  Literal *contents* are now blanked
+  (quotes kept, line breaks preserved), raw string literals are recognised so
+  their embedded quotes cannot desynchronise the scan, and `--self-check` gains
+  fixtures for the cross-line call, the string literal and the raw string.  The
+  documented limits (an alias across a function boundary, an alias chain,
+  `operator[]` through an alias, a call assembled by a macro) are unchanged.
 
 ### Upgrade notes
 
-- Nothing to recompile and nothing to re-release: the 2.1.1 artefact is
-  unaffected, and this change set carries no version number.
+- Nothing to recompile and nothing to re-release: this change set carries no
+  version number.  There is also no artefact to download any more - the v2.1.1
+  binary is withdrawn with the earlier ones, so build from the tag.
 - The gate is stricter: a queue member called through an alias now fails the
   build, and release acceptance with `--strict` fails when a gate did not run
   (licensing audit without `external/YRpp`, hook windows without the engine).
 - If you published a binary built from 2.0.0 or 2.1.0, the reasoning above applies
-  to your artefact as well: it contains the GPL-3.0-or-later implementation.
+  to your artefact as well: it contains the GPL-3.0-or-later implementation.  A
+  binary built from 2.1.1 is free of that implementation but still carries the
+  unlicensed YRpp-derived code, so neither the base nor its MIT licence speaks for
+  the whole image - describe it the way `NOTICE.md` does.
 
 ### Errata
 
@@ -91,7 +134,8 @@ survives until the base is next versioned.
   reason stated above.  A published tag is not rewritten: its SHA is what readers
   and reviewers verify against, and moving it would make every existing checkout
   disagree with the repository.  The correction therefore lives on `main` plus an
-  errata note on the v2.1.1 release page; the v2.1.1 binary is unaffected.
+  errata note on the v2.1.1 release page.  (The v2.1.1 binary has since been
+  withdrawn as well.)
 - **Correction to the `.pdb` wording used in `4c2ccd1`.**  That commit said the
   `.pdb` contains "not a single symbol" of `StaticInits.cpp`.  The precise
   statement is that **no code from it is linked**: no code in the image, no

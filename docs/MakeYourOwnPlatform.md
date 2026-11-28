@@ -425,8 +425,10 @@ Before declaring a feature done:
    `RELEASE` instead of `LOCAL`.
 3. Detect the platform name and version in `scripts/verify_build.py` still match
    your platform (update its constants if you renamed anything).
-4. Publish the DLL, optionally the `.pdb`, and your documentation.  Do not publish
-   `external/YRpp` or any game files.
+4. Publish your documentation.  Publishing a binary is your decision - the base
+   itself publishes source only (`NOTICE.md` -> "Published binaries").  If you do
+   publish one, attach the DLL (optionally the `.pdb`) and say what it contains
+   (step 6).  Do not publish `external/YRpp` or any game files.
 5. State your license.  The base is MIT; your own modules can be any license as
    long as you keep the MIT notice.  If you copy GPL-3.0 modules, the combined
    work must be GPL-3.0 - see `docs/Licensing.md`.

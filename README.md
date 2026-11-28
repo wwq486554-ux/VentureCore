@@ -39,8 +39,10 @@ It is a template, not a mod: it deliberately contains **no gameplay features**.
 > withdrawn for the same reason (see `NOTICE.md` -> "Published binaries").  The
 > licensing gate now also catches a queue member called through an alias of the
 > engine object, and release acceptance runs the verifier with `--strict`, where a
-> skipped gate fails.  No code changed, so **v2.1.1 remains the current release**
-> and its artefact is unaffected.
+> skipped gate fails.  No code changed, so **v2.1.1 remains the current release**.
+> The repository now publishes **source only**: no DLL or PDB is attached to any
+> release, and the `v2.1.1` binary was withdrawn together with the historical ones
+> (see `NOTICE.md` -> "Published binaries").
 
 ## What this base provides
 
@@ -339,7 +341,8 @@ done by a human.  See `docs/HookCatalogue.md` for what each hook does and
 ## Installing
 
 1. Install SyringeEx in the game directory (replacing the old `Syringe.exe`).
-2. Copy `Release/VentureCore.dll` next to `gamemd.exe`.
+2. Build the DLL yourself (see [Building](#building) - no prebuilt binary is
+   published) and copy `Release/VentureCore.dll` next to `gamemd.exe`.
 3. Optionally copy `VentureCore.ini.example` to `VentureCore.ini` and edit it.
 4. Start the game.  `<Platform>.log` appears next to `rules.ini` and records the
    startup sequence: process header, platform/version, git revision, YRpp pin, INI
@@ -459,8 +462,9 @@ licensed at all.  The MIT grant covers this repository's source; the inline
 engine-call thunks the compiler emits from YRpp's headers are in the binary
 under no grant, and there is no permission from YRpp's authors that the base
 could pass on.  See the "What a built DLL actually contains" section of
-`NOTICE.md`.  Only **v2.1.1 and later** binaries are published - the v2.0.0 and
-v2.1.0 attachments were withdrawn on 2026-11-24.  Details: `docs/Licensing.md`.
+`NOTICE.md`.  **No binaries are published**: the v2.0.0 and v2.1.0 attachments
+were withdrawn on 2026-11-24 and v2.1.1 on 2026-11-28, and releases from now on
+are source only - build from a tag.  Details: `docs/Licensing.md`.
 
 ## 中文简介
 
@@ -474,8 +478,9 @@ rules 键），本身不含玩法功能。硬依赖只有 `gamemd.exe` + Syringe
 Kratos 只做检测和日志，派生平台可注册自己的私有宿主。许可：基座源码 MIT，产物中不含任何
 第三方 copyleft 实现（`QueueClass.h` 带 GPL 声明但从不被实例化）——但**产物也不是“全
 MIT”**：编译器会从 YRpp 其它头文件的内联跳板生成机器码，那部分没有任何许可，基座也无法
-代 YRpp 授权。`v2.0.0` / `v2.1.0` 的二进制附件已于 2026-11-24 撤下，只发布 `v2.1.1`
-及以后。详见 `NOTICE.md` 的 "What a built DLL actually contains" 与 "Published
+代 YRpp 授权。**本仓只发布源码，不附带任何 DLL/PDB**：`v2.0.0` / `v2.1.0` 的二进制
+附件已于 2026-11-24 撤下，`v2.1.1` 于 2026-11-28 撤下；需要产物请按 tag 自行构建。
+详见 `NOTICE.md` 的 "What a built DLL actually contains" 与 "Published
 binaries"。各版本的具体变更见 `CHANGELOG.md`。
 
 自动化检查：16 个引擎无关单测（1,353 checks）、13 项静态检查、两个 Wine 探针；
